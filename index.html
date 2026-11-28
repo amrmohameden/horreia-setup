@@ -150,6 +150,7 @@ dialog::backdrop{background:rgba(31,16,12,.55);backdrop-filter:blur(3px)}
   <div class="s-cap">أداة تجهيز أجهزة المناديب</div>
   <nav class="nav">
    <button data-v="tool" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></svg>تسطيب بالكابل</button>
+   <button data-v="qr" id="nav-qr" class="hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h3M20 17v4"/></svg>QR إعداد الأجهزة</button>
    <button data-v="users" id="nav-users" class="hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>المستخدمين</button>
    <button data-v="me" id="nav-me" class="hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>حسابي</button>
   </nav>
@@ -172,11 +173,17 @@ dialog::backdrop{background:rgba(31,16,12,.55);backdrop-filter:blur(3px)}
    </div>
   </div>
 
+  <!-- ===== QR ===== -->
+  <div class="view hide" id="v-qr">
+   <div class="ph"><div><h1>QR إعداد الأجهزة</h1><p>تجهيز الجهاز بعد الريسيت من غير كابل. متاح للأدمن ومن اداله الأدمن الصلاحية.</p></div></div>
+   <div class="card" style="padding:0;overflow:hidden"><div id="qrmsg" class="d" style="padding:18px;margin:0">… بيتحمّل</div><iframe id="qrframe" title="QR" style="display:none;width:100%;height:1500px;border:0;background:#fff"></iframe></div>
+  </div>
+
   <!-- ===== المستخدمين (أدمن) ===== -->
   <div class="view hide" id="v-users">
    <div class="ph"><div><h1>المستخدمين</h1><p>المشرفين اللي يقدروا يدخلوا الأداة. التغيير بيتطبّق فورًا.</p></div><div class="sp"><button class="btn" id="addbtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>مستخدم جديد</button></div></div>
    <div class="card" style="padding:12px 14px">
-    <table class="tbl"><thead><tr><th>المستخدم</th><th>الصلاحية</th><th style="width:110px"></th></tr></thead><tbody id="ut"></tbody></table>
+    <table class="tbl"><thead><tr><th>المستخدم</th><th>الصلاحية</th><th style="width:90px;text-align:center">QR</th><th style="width:110px"></th></tr></thead><tbody id="ut"></tbody></table>
    </div>
   </div>
 
@@ -249,7 +256,8 @@ $("lf").addEventListener("submit", async e=>{
   $("go").disabled=true; setMsg($("lmsg"),"… بيتحقق","");
   try{
     const j=await api({a:"login",user:u,pw:p});
-    SESSION={token:j.token,user:j.user||u.toLowerCase(),adm:!!j.admin,key:j.key};
+    SESSION={token:j.token,user:j.user||u.toLowerCase(),adm:!!j.admin,key:j.key,qr:!!j.admin};
+    if(!j.admin){ try{ const m=await api({a:"me",token:j.token}); SESSION.qr=!!m.qr; }catch(_){} }
     try{ if($("rem").checked) localStorage.setItem("hz_user",u); else localStorage.removeItem("hz_user"); }catch(_){}
     $("p").value=""; setMsg($("lmsg"),"","");
     showHome();
@@ -258,7 +266,7 @@ $("lf").addEventListener("submit", async e=>{
 });
 
 // ---------------- home
-function view(v){ for(const x of ["tool","users","me"]) $("v-"+x).classList.toggle("hide",x!==v); document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); if(v==="users") loadUsers(); }
+function view(v){ for(const x of ["tool","qr","users","me"]) $("v-"+x).classList.toggle("hide",x!==v); document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); if(v==="users") loadUsers(); if(v==="qr") loadQr(); }
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>view(b.dataset.v)));
 document.querySelectorAll("[data-eye]").forEach(b=>b.addEventListener("click",()=>{ const i=b.parentElement.querySelector("input"); i.type=i.type==="password"?"text":"password"; b.style.color=i.type==="text"?"var(--red)":""; }));
 const roleTag = a => a?'<span class="tag a">أدمن</span>':'<span class="tag u">مشرف</span>';
@@ -271,12 +279,13 @@ function showHome(){
   $("nav-users").classList.toggle("hide",!SESSION.adm);
   $("nav-me").classList.toggle("hide",!SESSION.adm);
   $("pwbox").classList.toggle("hide",!SESSION.adm); $("nopw").classList.toggle("hide",SESSION.adm);
+  $("nav-qr").classList.toggle("hide",!SESSION.qr);
   view("tool");
 }
 const hasSetup = u => u.admin || (u.perms && u.perms.indexOf("setup")>-1);
 async function loadUsers(){
   if(!SESSION.adm) return;
-  const tb=$("ut"); tb.innerHTML='<tr><td colspan="3" class="empty">… بيحمّل</td></tr>';
+  const tb=$("ut"); tb.innerHTML='<tr><td colspan="4" class="empty">… بيحمّل</td></tr>';
   try{ const j=await api({a:"users",token:SESSION.token}); ALLU=j.users||[]; drawUsers(); }
   catch(err){ tb.innerHTML='<tr><td colspan="3" class="empty">'+err.message+'</td></tr>'; }
 }
@@ -289,11 +298,37 @@ function drawUsers(){
     const c1=document.createElement("td"); c1.innerHTML='<div class="who2"><div class="av"></div><div><div class="u"></div>'+(me?'<div class="me">أنت</div>':'')+'</div></div>';
     c1.querySelector(".av").textContent=r.user[0]||"?"; c1.querySelector(".u").textContent=r.user;
     const c2=document.createElement("td"); c2.innerHTML=roleTag(r.admin);
+    const cq=document.createElement("td"); cq.style.textAlign="center";
+    if(r.admin){ cq.textContent="✓"; cq.style.color="#1f8a4c"; } else { const cb=document.createElement("input"); cb.type="checkbox"; cb.className="qrcb"; cb.checked=!!(r.perms&&r.perms.indexOf("qr")>-1); cb.title="السماح بصفحة QR"; cb.onchange=()=>togQr(r,cb); cq.appendChild(cb); }
     const c3=document.createElement("td");
     if(!me){ const k=document.createElement("button"); k.className="ib k"; k.title="تغيير كلمة المرور"; k.style.marginInlineEnd="6px"; k.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L21 2M16 7l3 3M14 9l2 2"/></svg>'; k.onclick=()=>resetPw(r); c3.appendChild(k); }
     if(!me && !r.admin){ const d=document.createElement("button"); d.className="ib"; d.title="مسح"; d.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></svg>'; d.onclick=()=>delUser(r); c3.appendChild(d); }
-    tr.append(c1,c2,c3); tb.appendChild(tr);
+    tr.append(c1,c2,cq,c3); tb.appendChild(tr);
   }
+}
+async function togQr(r,cb){
+  const on=cb.checked; cb.disabled=true;
+  try{
+    const base=(r.perms||["devices","commands","links","messages","feedback","reports","setup"]).filter(p=>p!=="qr");
+    const perms=on?base.concat(["qr"]):base;
+    await api({a:"saveuser",token:SESSION.token,u:{user:r.user,name:r.name,pw:"",role:r.role,region:r.region,perms,admin:false}});
+    r.perms=perms; toast((on?"اتدّت صلاحية QR لـ ":"اتشالت صلاحية QR من ")+r.user,"ok");
+  }catch(err){ cb.checked=!on; toast(err.message,"err"); }
+  finally{ cb.disabled=false; }
+}
+async function loadQr(){
+  const f=$("qrframe"), m=$("qrmsg");
+  if(f.dataset.ok) return;
+  m.style.display=""; m.textContent="… بيتحمّل";
+  try{
+    const k=await api({a:"qrkey",token:SESSION.token});
+    const man=await (await fetch("manifest.json?"+Date.now(),{cache:"no-store"})).json();
+    const ct=new Uint8Array(await (await fetch("qr.bin?v="+man.v+"&q="+(man.qv||1),{cache:"no-store"})).arrayBuffer());
+    const key=await crypto.subtle.importKey("raw",b64d(k.key),"AES-GCM",false,["decrypt"]);
+    const gz=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64d(man.qiv)},key,ct);
+    const html=await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    f.srcdoc=html; f.style.display=""; m.style.display="none"; f.dataset.ok="1";
+  }catch(err){ m.textContent="✗ "+(err&&err.message?err.message:err); }
 }
 async function delUser(r){
   if(!confirm("مسح المستخدم "+r.user+" من الأداة؟ هيتقفل عليه فورًا.")) return;
