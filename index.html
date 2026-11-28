@@ -374,11 +374,29 @@ $("open").addEventListener("click", async ()=>{
     const key=await crypto.subtle.importKey("raw",b64d(k.key),"AES-GCM",false,["decrypt"]);
     const gz=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64d(man.piv)},key,ct);
     const html=await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
-    const who=SESSION.user, tok=SESSION.token;
-    document.open(); document.write(html); document.close();
-    setTimeout(()=>{ const d=document.createElement("div");
-      d.style.cssText="position:fixed;bottom:14px;left:14px;z-index:99999;background:#1f1a17;color:#fff;border-radius:999px;padding:7px 16px;font:600 12.5px Segoe UI,Tahoma,sans-serif;box-shadow:0 8px 20px rgba(0,0,0,.3);direction:rtl;opacity:.92";
-      d.textContent="👤 "+who+"  •  "; const a=document.createElement("a"); a.textContent="خروج"; a.href="#"; a.style.cssText="color:#ffb3b3;text-decoration:none;font-weight:800"; a.onclick=e=>{e.preventDefault(); try{fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({a:"logout",token:tok})})}catch(_){} setTimeout(()=>location.reload(),150);}; d.appendChild(a); document.body.appendChild(d); }, 300);
+    const who=SESSION.user, tok=SESSION.token, adm=SESSION.adm;
+    let html2=html;
+    // 3) برامج: شيل الشيبس واكتب "اختار برنامج"
+    html2=html2.replace(/<div class="chips">[\s\S]*?<\/div>\s*(?=<div class="row">)/,"");
+    html2=html2.replace(/📦 SalesBuzz \(اختياري[^<]*\)/,"📦 اختار برنامج (APK)");
+    // شيل تنبيه Chrome/Edge
+    html2=html2.replace(/<div class="notice">[\s\S]*?<\/div><\/div>/,"");
+    // الفوتر
+    html2=html2.replace(/<footer>[\s\S]*?<\/footer>/,'<footer><div class="cp1">الحرية للصناعات الغذائية</div><div class="cp2">Copyright © عمرو محمدين</div></footer>');
+    // زر الخروج فوق
+    html2=html2.replace(/(<div class="badge">[^<]*<\/div>)/,'$1<button id="hzOut" type="button">خروج ⏻</button>');
+    const css='<style>'
+      +'html{background:#5e1010!important}body{min-height:100vh;background:linear-gradient(160deg,#4d0d0d 0%,#7a1717 45%,#5e1010 100%)!important}'
+      +'.top{background:linear-gradient(135deg,#2e0707 0%,#4d0d0d 60%,#6e1515 100%)!important;border-bottom:1px solid rgba(255,255,255,.12)}'
+      +'.card{border:0!important;box-shadow:0 14px 34px -14px rgba(0,0,0,.55)!important}'
+      +'footer{margin:34px 0 10px!important;color:#fff!important;text-align:center}'
+      +'footer .cp1{font-size:22px;font-weight:900;letter-spacing:.2px}footer .cp2{font-size:17px;font-weight:800;margin-top:4px;opacity:.95;direction:ltr}'
+      +'#hzOut{margin-inline-start:10px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.14);color:#fff;font:inherit;font-weight:800;font-size:13px;padding:6px 14px;border-radius:999px;cursor:pointer;white-space:nowrap}#hzOut:hover{background:#fff;color:#8b1e1e}'
+      +(adm?'':'#btnUpdate{display:none!important}')
+      +'</style>';
+    html2=html2.replace('</head>',css+'</head>');
+    document.open(); document.write(html2); document.close();
+    setTimeout(()=>{ const b=document.getElementById("hzOut"); if(b) b.onclick=()=>{ try{fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({a:"logout",token:tok})})}catch(_){} setTimeout(()=>location.reload(),150); }; },100);
   }catch(e){ toast("✗ "+(e&&e.message?e.message:e),"err"); btn.disabled=false; }
 });
 })();
